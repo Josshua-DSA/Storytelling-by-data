@@ -40,7 +40,7 @@ const yearsUrl = () => queryUrl({ '$select': 'calendar_year', '$where': 'cal_mon
 const monthlyUrl = (year: number, type: string, supplier: string, query: string) => {
   const search = searchFilter(query)
   return queryUrl({
-    '$select': 'calendar_year,cal_month_num,sum(rtl_sales) as retail,sum(rtl_transfers) as transfers,sum(whs_sales) as warehouse,count(*) as records',
+    '$select': 'calendar_year as year,cal_month_num as month,sum(rtl_sales) as retail,sum(rtl_transfers) as transfers,sum(whs_sales) as warehouse,count(*) as records',
     '$where': `${whereFor(year, type, supplier)}${search ? ` AND ${search}` : ''}`,
     '$group': 'calendar_year,cal_month_num', '$order': 'cal_month_num ASC', '$limit': '12',
   })
@@ -125,13 +125,15 @@ function App() {
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    Promise.all([
-      fetchJson<MonthlyRow>(monthlyUrl(year, itemType, supplier, search), controller.signal),
-      fetchJson<{ records: string }>(totalUrl(year, itemType, supplier, selectedMonths, search), controller.signal),
-      fetchJson<SupplierRow>(suppliersUrl(year, itemType, selectedMonths, search), controller.signal),
-      fetchJson<TypeRow>(typesUrl(year, supplier, selectedMonths, search), controller.signal),
-    ]).then(([monthlyData, counts, supplierData, typeData]) => {
+    fetchJson<MonthlyRow>(monthlyUrl(year, itemType, supplier, search), controller.signal).then(async (monthlyData) => {
       const monthsWithRows = [...new Set(monthlyData.map((row) => Number(row.month)))].sort((a, b) => a - b)
+      const months = monthsWithRows.slice(-period)
+      const [counts, supplierData, typeData] = await Promise.all([
+        fetchJson<{ records: string }>(totalUrl(year, itemType, supplier, months, search), controller.signal),
+        fetchJson<SupplierRow>(suppliersUrl(year, itemType, months, search), controller.signal),
+        fetchJson<TypeRow>(typesUrl(year, supplier, months, search), controller.signal),
+      ])
+      if (controller.signal.aborted) return
       setAvailableMonths(monthsWithRows)
       setMonthly(monthlyData)
       setRecordCount(value(counts[0]?.records))
@@ -189,7 +191,7 @@ function App() {
       <section className="dataset-source"><span>SUMBER AKTUAL · PUBLIC DOMAIN</span><a href={SOURCE} target="_blank" rel="noreferrer">Warehouse and Retail Sales ↗</a><span>Nilai produk dalam cases; bukan USD atau IDR. Baris data: item-pemasok per bulan.</span></section>
       <section className="filters" aria-label="Filter dashboard"><div className="filter-heading"><span>FILTER DATA</span><button onClick={reset}>Reset filter</button></div><div className="filter-controls real-data-filters">
         <label>Tahun<select value={year} onChange={(event) => { setYear(Number(event.target.value)); setPage(0) }}>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-        <label>Periode<select value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={3}>3 bulan tersedia terakhir</option><option value={6}>6 bulan tersedia terakhir</option><option value={12}>Semua bulan tersedia</option></select></label>
+        <label>Periode<select value={period} onChange={(event) => { setPeriod(Number(event.target.value)); setPage(0) }}><option value={3}>3 bulan tersedia terakhir</option><option value={6}>6 bulan tersedia terakhir</option><option value={12}>Semua bulan tersedia</option></select></label>
         <label>Jenis produk<select value={itemType} onChange={(event) => { setItemType(event.target.value); setSupplier(''); setPage(0) }}><option value="">Semua jenis produk</option>{types.map((row) => <option key={row.item_type} value={row.item_type}>{row.item_type}</option>)}</select></label>
         <label>Pemasok<select value={supplier} onChange={(event) => { setSupplier(event.target.value); setPage(0) }}><option value="">Semua pemasok</option>{suppliers.map((row) => <option key={row.supplier} value={row.supplier}>{row.supplier}</option>)}</select></label>
         <label className="search-field"><span>Cari kode / produk</span><div><Icon name="search" /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0) }} placeholder="Nama produk atau kode item..." /></div></label>
@@ -199,7 +201,6 @@ function App() {
         <article className="kpi-card"><div className="kpi-top"><span>Penjualan retail</span><span className="kpi-icon sand"><Icon name="coin" /></span></div><strong>{loading ? '—' : formatDecimal(summary.retail)} <small>cases</small></strong><div className="kpi-foot">Kasus produk terjual di gerai DLC</div></article>
         <article className="kpi-card"><div className="kpi-top"><span>Transfer ke retail</span><span className="kpi-icon sage"><Icon name="box" /></span></div><strong>{loading ? '—' : formatDecimal(summary.transfers)} <small>cases</small></strong><div className="kpi-foot">Kasus produk dipindahkan ke gerai DLC</div></article>
         <article className="kpi-card"><div className="kpi-top"><span>Penjualan gudang</span><span className="kpi-icon clay"><Icon name="chart" /></span></div><strong>{loading ? '—' : formatDecimal(summary.warehouse)} <small>cases</small></strong><div className="kpi-foot">Kasus produk dijual gudang ke pemegang lisensi</div></article>
-        <article className="kpi-card"><div className="kpi-top"><span>Baris data terfilter</span><span className="kpi-icon sand"><Icon name="box" /></span></div><strong>{loading ? '—' : formatNumber(recordCount)}</strong><div className="kpi-foot">Baris produk · pemasok · bulan</div></article>
       </section>
       <section className="charts-grid real-data-charts">
         <article className="panel monthly-panel"><div className="panel-header"><div><h2>Tren pergerakan bulanan</h2><p>Jumlah cases · kategori penjualan gudang</p></div><span className="chart-unit">CASES</span></div>
