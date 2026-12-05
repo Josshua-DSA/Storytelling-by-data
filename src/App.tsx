@@ -1,136 +1,218 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-type Shipment = { id: string; supplier: string; product: string; region: string; movement: string; sales: number; quantity: number; month: string; warehouse: string }
+type DatasetRow = { calendar_year: string; cal_month_num: string; supplier?: string; item_code: string; item_description: string; item_type: string; rtl_sales: string; rtl_transfers: string; whs_sales: string }
+type MonthlyRow = { year: number; month: number; retail: number; transfers: number; warehouse: number; records: number }
+type SupplierRow = { supplier: string; cases: string }
+type TypeRow = { item_type: string; cases: string }
+type Summary = { retail: number; transfers: number; warehouse: number; records: number }
+type ItemRow = DatasetRow & { retail: number; transfers: number; warehouse: number }
 
-// ponytail: sample records stand in for a connected source; replace when a real dataset is available.
-const shipments: Shipment[] = [
-  { id: 'SC-2401', supplier: 'Nusantara Foods', product: 'Beras Premium', region: 'DKI Jakarta', movement: 'Inbound', sales: 284000000, quantity: 18400, month: 'Jan', warehouse: 'Jakarta' },
-  { id: 'SC-2402', supplier: 'Agri Makmur', product: 'Minyak Goreng', region: 'Sumatera Utara', movement: 'Outbound', sales: 198000000, quantity: 12600, month: 'Jan', warehouse: 'Medan' },
-  { id: 'SC-2403', supplier: 'Nusantara Foods', product: 'Gula Pasir', region: 'Jawa Timur', movement: 'Outbound', sales: 176000000, quantity: 9800, month: 'Feb', warehouse: 'Surabaya' },
-  { id: 'SC-2404', supplier: 'Sumber Pangan', product: 'Beras Premium', region: 'Kalimantan Timur', movement: 'Inbound', sales: 232000000, quantity: 15100, month: 'Feb', warehouse: 'Balikpapan' },
-  { id: 'SC-2405', supplier: 'Agri Makmur', product: 'Tepung Terigu', region: 'Jawa Timur', movement: 'Outbound', sales: 147000000, quantity: 8700, month: 'Mar', warehouse: 'Jakarta' },
-  { id: 'SC-2406', supplier: 'Bumi Sejahtera', product: 'Minyak Goreng', region: 'Sulawesi Selatan', movement: 'Inbound', sales: 213000000, quantity: 13900, month: 'Mar', warehouse: 'Makassar' },
-  { id: 'SC-2407', supplier: 'Sumber Pangan', product: 'Susu UHT', region: 'Sumatera Utara', movement: 'Outbound', sales: 128000000, quantity: 7200, month: 'Apr', warehouse: 'Medan' },
-  { id: 'SC-2408', supplier: 'Nusantara Foods', product: 'Tepung Terigu', region: 'Jawa Timur', movement: 'Inbound', sales: 265000000, quantity: 16400, month: 'Apr', warehouse: 'Surabaya' },
-  { id: 'SC-2409', supplier: 'Bumi Sejahtera', product: 'Gula Pasir', region: 'Kalimantan Timur', movement: 'Outbound', sales: 119000000, quantity: 6800, month: 'Mei', warehouse: 'Balikpapan' },
-  { id: 'SC-2410', supplier: 'Agri Makmur', product: 'Beras Premium', region: 'Sulawesi Selatan', movement: 'Inbound', sales: 221000000, quantity: 14300, month: 'Mei', warehouse: 'Makassar' },
-  { id: 'SC-2411', supplier: 'Sumber Pangan', product: 'Minyak Goreng', region: 'Jawa Timur', movement: 'Outbound', sales: 186000000, quantity: 11200, month: 'Jun', warehouse: 'Jakarta' },
-  { id: 'SC-2412', supplier: 'Bumi Sejahtera', product: 'Susu UHT', region: 'Sumatera Utara', movement: 'Inbound', sales: 164000000, quantity: 9400, month: 'Jun', warehouse: 'Medan' },
-  { id: 'SC-2413', supplier: 'Agri Makmur', product: 'Beras Premium', region: 'Jawa Barat', movement: 'Inbound', sales: 242000000, quantity: 15800, month: 'Jan', warehouse: 'Bandung' },
-  { id: 'SC-2414', supplier: 'Nusantara Foods', product: 'Gula Pasir', region: 'Jawa Tengah', movement: 'Outbound', sales: 136000000, quantity: 9200, month: 'Feb', warehouse: 'Semarang' },
-  { id: 'SC-2415', supplier: 'Sumber Pangan', product: 'Minyak Goreng', region: 'Sumatera Selatan', movement: 'Inbound', sales: 174000000, quantity: 11600, month: 'Mar', warehouse: 'Palembang' },
-  { id: 'SC-2416', supplier: 'Bumi Sejahtera', product: 'Susu UHT', region: 'Kalimantan Barat', movement: 'Outbound', sales: 98000000, quantity: 6400, month: 'Apr', warehouse: 'Pontianak' },
-  { id: 'SC-2417', supplier: 'Agri Makmur', product: 'Tepung Terigu', region: 'Bali', movement: 'Inbound', sales: 108000000, quantity: 7100, month: 'Mei', warehouse: 'Denpasar' },
-  { id: 'SC-2418', supplier: 'Bumi Sejahtera', product: 'Beras Premium', region: 'Jawa Barat', movement: 'Outbound', sales: 158000000, quantity: 10400, month: 'Jun', warehouse: 'Bandung' },
-  { id: 'SC-2419', supplier: 'Sumber Pangan', product: 'Minyak Goreng', region: 'Jawa Tengah', movement: 'Inbound', sales: 121000000, quantity: 8100, month: 'Apr', warehouse: 'Semarang' },
-  { id: 'SC-2420', supplier: 'Nusantara Foods', product: 'Gula Pasir', region: 'Sumatera Selatan', movement: 'Outbound', sales: 112000000, quantity: 7400, month: 'Mei', warehouse: 'Palembang' },
-  { id: 'SC-2421', supplier: 'Agri Makmur', product: 'Susu UHT', region: 'Kalimantan Barat', movement: 'Inbound', sales: 94000000, quantity: 6200, month: 'Jun', warehouse: 'Pontianak' },
-  { id: 'SC-2422', supplier: 'Bumi Sejahtera', product: 'Tepung Terigu', region: 'Bali', movement: 'Outbound', sales: 86000000, quantity: 5600, month: 'Jun', warehouse: 'Denpasar' },
-]
-const provinces = ['Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Jambi', 'Sumatera Selatan', 'Bengkulu', 'Lampung', 'Kepulauan Bangka Belitung', 'Kepulauan Riau', 'DKI Jakarta', 'Jawa Barat', 'Jawa Tengah', 'DI Yogyakarta', 'Jawa Timur', 'Banten', 'Bali', 'Nusa Tenggara Barat', 'Nusa Tenggara Timur', 'Kalimantan Barat', 'Kalimantan Tengah', 'Kalimantan Selatan', 'Kalimantan Timur', 'Kalimantan Utara', 'Sulawesi Utara', 'Sulawesi Tengah', 'Sulawesi Selatan', 'Sulawesi Tenggara', 'Gorontalo', 'Sulawesi Barat', 'Maluku', 'Maluku Utara', 'Papua', 'Papua Barat', 'Papua Selatan', 'Papua Tengah', 'Papua Pegunungan', 'Papua Barat Daya']
-const warehouses = ['Jakarta', 'Medan', 'Surabaya', 'Balikpapan', 'Makassar', 'Bandung', 'Semarang', 'Palembang', 'Pontianak', 'Denpasar']
-const demoShipments = provinces.flatMap((province, index) => shipments.some((row) => row.region === province) ? [] : [
-  { id: `SC-P${String(index + 1).padStart(2, '0')}-IN`, supplier: 'Nusantara Foods', product: 'Beras Premium', region: province, movement: 'Inbound', sales: 92000000 + index * 3100000, quantity: 5200 + index * 170, month: 'Jan', warehouse: warehouses[index % warehouses.length] },
-  { id: `SC-P${String(index + 1).padStart(2, '0')}-OUT`, supplier: 'Agri Makmur', product: 'Minyak Goreng', region: province, movement: 'Outbound', sales: 68000000 + index * 2300000, quantity: 3600 + index * 130, month: 'Jun', warehouse: warehouses[index % warehouses.length] },
-])
-const allShipments = [...shipments, ...demoShipments] as Shipment[]; // ponytail: generated province rows are illustrative; replace with verified operational records.
+const API = 'https://data.montgomerycountymd.gov/resource/v76h-r7br.json'
+const SOURCE = 'https://data.montgomerycountymd.gov/Business-and-Economy/Warehouse-and-Retail-Sales/v76h-r7br'
+const DEFAULT_YEAR = new Date().getFullYear()
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const colors = ['#a57950', '#667d74', '#baa985', '#a8a49a']
-const idr = (value: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value)
-const shortIdr = (value: number) => `Rp${(value / 1_000_000_000).toFixed(2)} M`
-const normalizeSearch = (value: string) => value.trim().toLocaleLowerCase('id-ID')
-const matchesSearch = (row: Shipment, query: string) => {
-  const terms = normalizeSearch(query).split(' ').filter(Boolean)
-  const haystack = normalizeSearch([row.id, row.supplier, row.product, row.region, row.warehouse, row.month, row.movement, row.movement === 'Inbound' ? 'masuk' : 'keluar', row.quantity, row.sales].join(' '))
-  return terms.every((term) => haystack.includes(term))
+const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 })
+const decimal = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
+const formatNumber = (amount: number) => number.format(amount)
+const formatDecimal = (amount: number) => decimal.format(amount)
+const monthLabel = (year: number, month: number) => `${MONTHS[month - 1]} ${year}`
+const value = (raw: string | undefined) => Number.parseFloat(raw ?? '') || 0
+const queryUrl = (params: Record<string, string>) => `${API}?${new URLSearchParams(params)}`
+const fetchJson = async <T,>(url: string, signal: AbortSignal): Promise<T[]> => {
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error(`API dataset merespons ${response.status}.`)
+  const data: unknown = await response.json()
+  if (!Array.isArray(data)) throw new Error('Respons dataset bukan daftar data.')
+  return data as T[]
 }
+const whereFor = (year: number, type: string, supplier: string) => [
+  type && `item_type='${type.replaceAll("'", "''")}'`,
+  supplier && `supplier='${supplier.replaceAll("'", "''")}'`,
+  `calendar_year=${year}`,
+].filter(Boolean).join(' AND ')
+const monthFilter = (months: number[]) => months.length ? ` AND cal_month_num IN (${months.join(',')})` : ' AND cal_month_num IN (0)'
+const searchFilter = (query: string) => query.trim().split(/\s+/).filter(Boolean).map((term) => {
+  const safe = term.replaceAll("'", "''")
+  return `(lower(item_description) LIKE '%${safe.toLowerCase()}%' OR lower(supplier) LIKE '%${safe.toLowerCase()}%' OR item_code='${safe}')`
+}).join(' AND ')
+const yearsUrl = () => queryUrl({ '$select': 'calendar_year', '$where': 'cal_month_num IS NOT NULL', '$group': 'calendar_year', '$order': 'calendar_year DESC', '$limit': '30' })
+const monthlyUrl = (year: number, type: string, supplier: string, query: string) => {
+  const search = searchFilter(query)
+  return queryUrl({
+    '$select': 'calendar_year,cal_month_num,sum(rtl_sales) as retail,sum(rtl_transfers) as transfers,sum(whs_sales) as warehouse,count(*) as records',
+    '$where': `${whereFor(year, type, supplier)}${search ? ` AND ${search}` : ''}`,
+    '$group': 'calendar_year,cal_month_num', '$order': 'cal_month_num ASC', '$limit': '12',
+  })
+}
+const totalUrl = (year: number, type: string, supplier: string, months: number[], query: string) => {
+  const search = searchFilter(query)
+  return queryUrl({ '$select': 'count(*) as records', '$where': `${whereFor(year, type, supplier)}${monthFilter(months)}${search ? ` AND ${search}` : ''}` })
+}
+const suppliersUrl = (year: number, type: string, months: number[], query: string) => {
+  const search = searchFilter(query)
+  return queryUrl({
+    '$select': 'supplier,sum(whs_sales) as cases', '$where': `${whereFor(year, type, '')}${monthFilter(months)}${search ? ` AND ${search}` : ''} AND supplier IS NOT NULL`,
+    '$group': 'supplier', '$order': 'cases DESC', '$limit': '8',
+  })
+}
+const typesUrl = (year: number, supplier: string, months: number[], query: string) => {
+  const search = searchFilter(query)
+  return queryUrl({
+    '$select': 'item_type,sum(whs_sales) as cases', '$where': `${whereFor(year, '', supplier)}${monthFilter(months)}${search ? ` AND ${search}` : ''} AND item_type IS NOT NULL`,
+    '$group': 'item_type', '$order': 'cases DESC', '$limit': '8',
+  })
+}
+const itemUrl = (year: number, type: string, supplier: string, query: string, offset: number, months: number[]) => {
+  const search = searchFilter(query)
+  const monthWhere = monthFilter(months)
+  const itemWhere = `${whereFor(year, type, supplier)}${monthWhere}${search ? ` AND ${search}` : ''}`
+  return queryUrl({
+    '$select': 'calendar_year,cal_month_num,supplier,item_code,item_description,item_type,rtl_sales,rtl_transfers,whs_sales',
+    '$where': itemWhere,
+    '$order': 'cal_month_num DESC,whs_sales DESC,item_description ASC', '$limit': '5', '$offset': String(offset),
+  })
+}
+const emptySummary: Summary = { retail: 0, transfers: 0, warehouse: 0, records: 0 }
+const summarize = (rows: MonthlyRow[]): Summary => rows.reduce((sum, row) => ({
+  retail: sum.retail + value(String(row.retail)), transfers: sum.transfers + value(String(row.transfers)),
+  warehouse: sum.warehouse + value(String(row.warehouse)), records: sum.records + value(String(row.records)),
+}), { ...emptySummary })
+const finiteItems = (rows: DatasetRow[]): ItemRow[] => rows.map((row) => ({
+  ...row, retail: value(row.rtl_sales), transfers: value(row.rtl_transfers), warehouse: value(row.whs_sales),
+}))
+const escapeCsv = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`
 
 function Icon({ name }: { name: string }) {
-  const paths: Record<string, string> = { box: 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z M3.3 7 12 12l8.7-5 M12 22V12', truck: 'M10 17h4V5H2v12h3 M14 9h4l4 4v4h-3 M7 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm9 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z', chart: 'M3 3v18h18 M8 15l4-4 4 3 5-7', coin: 'M12 8c-3 0-5 1-5 2.5S9 13 12 13s5 1 5 2.5S15 18 12 18m0-12v14m8-10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z', search: 'm21 21-4.3-4.3 M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z', download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3' }
+  const paths: Record<string, string> = { box: 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z M3.3 7 12 12l8.7-5 M12 22V12', chart: 'M3 3v18h18 M8 15l4-4 4 3 5-7', coin: 'M12 8c-3 0-5 1-5 2.5S9 13 12 13s5 1 5 2.5S15 18 12 18m0-12v14m8-10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z', search: 'm21 21-4.3-4.3 M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z', download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3' }
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="icon" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>
 }
 
 function App() {
-  const [region, setRegion] = useState('Semua wilayah')
-  const [period, setPeriod] = useState('6 bulan terakhir')
-  const [query, setQuery] = useState('')
-  const [movement, setMovement] = useState('Semua pergerakan')
+  const [year, setYear] = useState(DEFAULT_YEAR)
+  const [years, setYears] = useState<number[]>([])
+  const [period, setPeriod] = useState(12)
+  const [availableMonths, setAvailableMonths] = useState<number[]>([])
+  const [itemType, setItemType] = useState('')
   const [supplier, setSupplier] = useState('')
+  const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
+  const [monthly, setMonthly] = useState<MonthlyRow[]>([])
+  const [recordCount, setRecordCount] = useState(0)
+  const [suppliers, setSuppliers] = useState<SupplierRow[]>([])
+  const [types, setTypes] = useState<TypeRow[]>([])
+  const [items, setItems] = useState<ItemRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [itemLoading, setItemLoading] = useState(false)
   const pageSize = 5
-  const availableMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun']
-  const monthCount = period === 'Semua data' ? availableMonths.length : Number.parseInt(period, 10)
-  const months = availableMonths.slice(-monthCount)
-  const rows = useMemo(() => allShipments.filter((r) => months.includes(r.month) && (region === 'Semua wilayah' || r.region === region) && (movement === 'Semua pergerakan' || r.movement === movement) && (!supplier || r.supplier === supplier) && (!query || matchesSearch(r, query))), [region, months, movement, supplier, query])
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
-  const currentPage = Math.min(page, totalPages - 1)
-  const pageRows = rows.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
-  const sales = rows.reduce((sum, r) => sum + r.sales, 0)
-  const quantity = rows.reduce((sum, r) => sum + r.quantity, 0)
-  const transactions = rows.length
-  const supplierTotals = ['Nusantara Foods', 'Agri Makmur', 'Sumber Pangan', 'Bumi Sejahtera'].map((name) => ({ name, value: rows.filter((r) => r.supplier === name).reduce((sum, r) => sum + r.sales, 0) }))
-  const productTotals = ['Beras Premium', 'Minyak Goreng', 'Gula Pasir', 'Tepung Terigu', 'Susu UHT'].map((name) => ({ name, value: rows.filter((r) => r.product === name).reduce((sum, r) => sum + r.quantity, 0) }))
-  const movements = ['Inbound', 'Outbound'].map((name) => ({ name, value: rows.filter((r) => r.movement === name).length }))
-  const maxSupplier = Math.max(1, ...supplierTotals.map((x) => x.value))
-  const maxProduct = Math.max(1, ...productTotals.map((x) => x.value))
-  const reset = () => { setRegion('Semua wilayah'); setPeriod('6 bulan terakhir'); setMovement('Semua pergerakan'); setSupplier(''); setQuery(''); setPage(0) }
-  const exportCsv = () => {
-    const content = [['ID Transaksi', 'Pemasok', 'Produk', 'Wilayah', 'Pergerakan', 'Penjualan (IDR)', 'Kuantitas', 'Bulan', 'Gudang'], ...rows.map((r) => [r.id, r.supplier, r.product, r.region, r.movement, r.sales, r.quantity, r.month, r.warehouse])].map((line) => line.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n')
-    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' })); link.download = 'supply-chain-filtered.csv'; link.click(); URL.revokeObjectURL(link.href)
+  const selectedMonths = availableMonths.slice(-period)
+  const search = query.trim()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchJson<{ calendar_year: string }>(yearsUrl(), controller.signal).then((rows) => {
+      const available = [...new Set(rows.map((row) => Number(row.calendar_year)).filter(Number.isFinite))].sort((a, b) => b - a)
+      setYears(available)
+      if (available.length && !available.includes(year)) setYear(available.includes(DEFAULT_YEAR) ? DEFAULT_YEAR : available[0])
+    }).catch((reason: unknown) => {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) setError(reason instanceof Error ? reason.message : 'Gagal memuat tahun dataset.')
+    })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError('')
+    Promise.all([
+      fetchJson<MonthlyRow>(monthlyUrl(year, itemType, supplier, search), controller.signal),
+      fetchJson<{ records: string }>(totalUrl(year, itemType, supplier, selectedMonths, search), controller.signal),
+      fetchJson<SupplierRow>(suppliersUrl(year, itemType, selectedMonths, search), controller.signal),
+      fetchJson<TypeRow>(typesUrl(year, supplier, selectedMonths, search), controller.signal),
+    ]).then(([monthlyData, counts, supplierData, typeData]) => {
+      const monthsWithRows = [...new Set(monthlyData.map((row) => Number(row.month)))].sort((a, b) => a - b)
+      setAvailableMonths(monthsWithRows)
+      setMonthly(monthlyData)
+      setRecordCount(value(counts[0]?.records))
+      setSuppliers(supplierData.filter((row) => row.supplier))
+      setTypes(typeData.filter((row) => row.item_type))
+    }).catch((reason: unknown) => {
+      if (reason instanceof DOMException && reason.name === 'AbortError') return
+      setError(reason instanceof Error ? reason.message : 'Gagal memuat dataset.')
+      setMonthly([])
+      setRecordCount(0)
+      setSuppliers([])
+      setTypes([])
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [year, itemType, supplier, period, query])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setItemLoading(true)
+    fetchJson<DatasetRow>(itemUrl(year, itemType, supplier, query.trim(), page * pageSize, selectedMonths), controller.signal)
+      .then((data) => setItems(finiteItems(data)))
+      .catch((reason: unknown) => { if (!(reason instanceof DOMException && reason.name === 'AbortError')) setItems([]) })
+      .finally(() => { if (!controller.signal.aborted) setItemLoading(false) })
+    return () => controller.abort()
+  }, [year, itemType, supplier, query, page, period, availableMonths])
+
+  const visibleMonthly = useMemo(() => monthly.filter((row) => selectedMonths.includes(Number(row.month))), [monthly, selectedMonths])
+  const summary = useMemo(() => summarize(visibleMonthly), [visibleMonthly])
+  const activeTypes = itemType ? types.filter((row) => row.item_type === itemType) : types
+  const activeSuppliers = suppliers
+  const maxMonthly = Math.max(1, ...visibleMonthly.map((row) => value(String(row.warehouse))))
+  const maxSupplier = Math.max(1, ...activeSuppliers.map((row) => value(row.cases)))
+  const maxType = Math.max(1, ...activeTypes.map((row) => value(row.cases)))
+  const totalPages = Math.max(1, Math.ceil(recordCount / pageSize))
+  const pageRange = recordCount ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize, recordCount)}` : '0'
+  const reset = () => { setYear(DEFAULT_YEAR); setPeriod(12); setItemType(''); setSupplier(''); setQuery(''); setPage(0) }
+  const exportCsv = async () => {
+    const controller = new AbortController()
+    try {
+      const exportUrl = queryUrl({
+        '$select': 'calendar_year,cal_month_num,supplier,item_code,item_description,item_type,rtl_sales,rtl_transfers,whs_sales',
+        '$where': `${whereFor(year, itemType, supplier)}${monthFilter(selectedMonths)}${searchFilter(query) ? ` AND ${searchFilter(query)}` : ''}`,
+        '$order': 'cal_month_num DESC,whs_sales DESC,item_description ASC', '$limit': '50000',
+      })
+      const data = await fetchJson<DatasetRow>(exportUrl, controller.signal)
+      const csv = [['Tahun', 'Bulan', 'Pemasok', 'Kode produk', 'Deskripsi produk', 'Jenis produk', 'Penjualan retail (cases)', 'Transfer retail (cases)', 'Penjualan gudang (cases)'], ...data.map((row) => [row.calendar_year, MONTHS[Number(row.cal_month_num) - 1], row.supplier ?? '', row.item_code, row.item_description, row.item_type, row.rtl_sales, row.rtl_transfers, row.whs_sales])].map((row) => row.map(escapeCsv).join(',')).join('\n')
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+      const link = document.createElement('a'); link.href = url; link.download = `warehouse-retail-${year}.csv`; link.click(); URL.revokeObjectURL(url)
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Ekspor CSV gagal.') }
   }
-  const totalMove = Math.max(1, movements.reduce((s, x) => s + x.value, 0))
-  const inboundPct = movements[0].value / totalMove * 100
-  const circumference = 2 * Math.PI * 42
-  const warehouseTotals = Object.values(rows.reduce<Record<string, { warehouse: string; qtyIn: number; qtyOut: number }>>((totals, row) => {
-    const total = totals[row.warehouse] ?? (totals[row.warehouse] = { warehouse: row.warehouse, qtyIn: 0, qtyOut: 0 })
-    if (row.movement === 'Inbound') total.qtyIn += row.quantity
-    else total.qtyOut += row.quantity
-    return totals
-  }, {})).sort((a, b) => (b.qtyIn + b.qtyOut) - (a.qtyIn + a.qtyOut) || a.warehouse.localeCompare(b.warehouse)).map((warehouse, index, sorted) => ({
-    ...warehouse,
-    throughput: warehouse.qtyIn + warehouse.qtyOut,
-    cluster: index < Math.ceil(sorted.length / 3) ? 'High' : index < Math.ceil(sorted.length * 2 / 3) ? 'Moderate' : 'Low',
-  }))
-  const maxQtyIn = Math.max(1, ...warehouseTotals.map((w) => w.qtyIn))
-  const maxQtyOut = Math.max(1, ...warehouseTotals.map((w) => w.qtyOut))
-  const points = warehouseTotals.map((warehouse) => ({
-    ...warehouse,
-    x: 72 + (warehouse.qtyIn / maxQtyIn) * 500,
-    y: 270 - (warehouse.qtyOut / maxQtyOut) * 215,
-  }))
-  const clusters = ['High', 'Moderate', 'Low'].map((name) => {
-    const members = points.filter((point) => point.cluster === name)
-    const center = members.length ? { x: members.reduce((sum, point) => sum + point.x, 0) / members.length, y: members.reduce((sum, point) => sum + point.y, 0) / members.length } : { x: 0, y: 0 }
-    const rx = members.length ? Math.max(58, ...members.map((point) => Math.abs(point.x - center.x) + 42)) : 58
-    const ry = members.length ? Math.max(48, ...members.map((point) => Math.abs(point.y - center.y) + 38)) : 48
-    return { name, members, ...center, rx, ry }
-  }).filter((cluster) => cluster.members.length)
-  const clusterColors: Record<string, string> = { High: '#a57950', Moderate: '#667d74', Low: '#baa985' }
 
   return <main className="app-shell" id="dashboard">
-      <div className="content">
-        <section className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> PUSAT KENDALI OPERASIONAL</div><h1>Supply Chain <em>Analytics</em></h1><p>Pantau aliran barang, performa pemasok, dan distribusi dalam satu tampilan.</p></div><button className="export-button" onClick={exportCsv}><Icon name="download" /> Ekspor data</button></section>
-
-        <section className="filters" aria-label="Filter dashboard"><div className="filter-heading"><span>FILTER DATA</span><button onClick={reset}>Reset filter</button></div><div className="filter-controls"><label>Periode<select value={period} onChange={(e) => { setPeriod(e.target.value); setPage(0) }}><option>1 bulan terakhir</option><option>2 bulan terakhir</option><option>3 bulan terakhir</option><option>4 bulan terakhir</option><option>5 bulan terakhir</option><option>6 bulan terakhir</option><option>Semua data</option></select></label><label>Provinsi<select value={region} onChange={(e) => { setRegion(e.target.value); setPage(0) }}><option>Semua wilayah</option>{provinces.map((province) => <option key={province}>{province}</option>)}</select></label><label className="search-field"><span>Cari data</span><div><Icon name="search" /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(0) }} placeholder="ID, produk, pemasok, provinsi, gudang..." /></div></label></div></section>
-
-        <section className="kpi-grid" aria-label="Metrik utama">
-          <article className="kpi-card"><div className="kpi-top"><span>Total penjualan</span><span className="kpi-icon sand"><Icon name="coin" /></span></div><strong>{shortIdr(sales)}</strong><div className="kpi-foot">Nilai dari <b>{transactions} transaksi</b> terfilter</div><div className="kpi-spark spark-one"><i /><i /><i /><i /><i /><i /><i /></div></article>
-          <article className="kpi-card"><div className="kpi-top"><span>Total kuantitas</span><span className="kpi-icon sage"><Icon name="box" /></span></div><strong>{new Intl.NumberFormat('id-ID').format(quantity)} <small>unit</small></strong><div className="kpi-foot">Volume barang terdistribusi</div><div className="kpi-spark spark-two"><i /><i /><i /><i /><i /><i /><i /></div></article>
-          <article className="kpi-card"><div className="kpi-top"><span>Total transaksi</span><span className="kpi-icon clay"><Icon name="chart" /></span></div><strong>{new Intl.NumberFormat('id-ID').format(transactions)}</strong><div className="kpi-foot">Periode <b>{period.toLowerCase()}</b></div><div className="kpi-spark spark-three"><i /><i /><i /><i /><i /><i /><i /></div></article>
-        </section>
-
-        <section className="charts-grid">
-          <article className="panel cluster-panel" id="warehouse"><div className="panel-header"><div><h2>Klaster arus gudang</h2><p>Setiap gelembung mewakili satu gudang</p></div><span className="chart-badge">{points.length} gudang</span></div><div className="cluster-legend">{clusters.map((cluster) => <span key={cluster.name}><i style={{ background: clusterColors[cluster.name] }} />{cluster.name}<b>{cluster.members.length}</b></span>)}</div><div className="bubble-chart"><svg viewBox="0 0 640 330" role="img" aria-label="Klaster gudang menurut jumlah barang masuk dan keluar"><text className="bubble-axis-title" x="320" y="323" textAnchor="middle">SUM OF QTY_MASUK</text><text className="bubble-axis-title" x="17" y="155" textAnchor="middle" transform="rotate(-90 17 155)">SUM OF QTY_KELUAR</text>{clusters.map((cluster) => <g key={cluster.name} className="cluster-cloud"><ellipse cx={cluster.x} cy={cluster.y} rx={cluster.rx} ry={cluster.ry} fill={clusterColors[cluster.name]} fillOpacity=".14" stroke={clusterColors[cluster.name]} strokeOpacity=".42" strokeWidth="1.5" /><text className="cluster-label" x={cluster.x} y={cluster.y - (cluster.members.length > 1 ? 84 : 66)} textAnchor="middle" fill={clusterColors[cluster.name]}>{cluster.name}</text></g>)}{points.map((point) => <g key={point.warehouse} className="warehouse-bubble" role="img" aria-label={`${point.warehouse}, klaster ${point.cluster}, ${point.qtyIn.toLocaleString('id-ID')} masuk, ${point.qtyOut.toLocaleString('id-ID')} keluar`}><title>{`${point.warehouse} · ${point.cluster} · masuk ${point.qtyIn.toLocaleString('id-ID')} · keluar ${point.qtyOut.toLocaleString('id-ID')}`}</title><circle cx={point.x} cy={point.y} r="18" fill={clusterColors[point.cluster]} fillOpacity=".84" stroke="#fffefa" strokeWidth="2.5" /><text className="warehouse-name" x={point.x} y={point.y + 34} textAnchor="middle">{point.warehouse}</text></g>)}</svg></div><div className="bubble-caption"><span>Gelembung berwarna menandai kelompok throughput. Area klaster dapat beririsan.</span></div></article>
-
-          <article className="panel movement-panel"><div className="panel-header"><div><h2>Pergerakan barang</h2><p>Komposisi transaksi masuk dan keluar</p></div><button className="more-button" aria-label="Filter pergerakan" onClick={() => setMovement(movement === 'Inbound' ? 'Semua pergerakan' : 'Inbound')}>···</button></div><div className="donut-area"><svg viewBox="0 0 120 120" role="img" aria-label={`${Math.round(inboundPct)} persen barang masuk`}><circle cx="60" cy="60" r="42" fill="none" stroke="#ece8df" strokeWidth="13"/><circle cx="60" cy="60" r="42" fill="none" stroke={colors[1]} strokeWidth="13" strokeDasharray={`${circumference * inboundPct / 100} ${circumference}`} strokeLinecap="round" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="42" fill="none" stroke={colors[0]} strokeWidth="13" strokeDasharray={`${circumference * (100 - inboundPct) / 100} ${circumference}`} strokeDashoffset={`${-circumference * inboundPct / 100}`} transform="rotate(-90 60 60)" strokeLinecap="round"/><text x="60" y="57" textAnchor="middle" className="donut-number">{rows.length}</text><text x="60" y="72" textAnchor="middle" className="donut-caption">transaksi</text></svg></div><div className="movement-legend">{movements.map((item, i) => <button key={item.name} className={movement === item.name ? 'selected' : ''} onClick={() => setMovement(movement === item.name ? 'Semua pergerakan' : item.name)}><span className="movement-key" style={{ background: colors[i === 0 ? 1 : 0] }} /><span>{item.name === 'Inbound' ? 'Barang masuk' : 'Barang keluar'}</span><b>{item.value}</b></button>)}</div></article>
-
-          <article className="panel suppliers-panel" id="suppliers"><div className="panel-header"><div><h2>Penjualan per pemasok</h2><p>Pemasok · klik batang untuk memfilter</p></div><span className="chart-unit">IDR</span></div><div className="supplier-list">{supplierTotals.map((item, i) => <button key={item.name} className={`supplier-row ${supplier === item.name ? 'selected' : ''}`} onClick={() => setSupplier(supplier === item.name ? '' : item.name)}><span className="supplier-name">{item.name}</span><span className="bar-track"><i style={{ width: `${item.value / maxSupplier * 100}%`, background: colors[i] }} /></span><b>{shortIdr(item.value)}</b></button>)}</div><div className="supplier-note"><span className="note-mark">i</span> Klik pemasok untuk memperbarui seluruh dashboard.</div></article>
-
-          <article className="panel products-panel"><div className="panel-header"><div><h2>Produk terdistribusi</h2><p>Total kuantitas per kategori</p></div><span className="chart-unit">UNIT</span></div><div className="product-list">{productTotals.map((item, i) => <div className="product-row" key={item.name}><div className="product-label"><span>{item.name}</span><b>{new Intl.NumberFormat('id-ID').format(item.value)}</b></div><div className="product-track"><i style={{ width: `${item.value / maxProduct * 100}%`, background: colors[i % colors.length] }} /></div></div>)}</div></article>
-        </section>
-
-        <section className="table-panel panel"><div className="panel-header table-header"><div><h2>Transaksi terbaru</h2><p>Rincian mengikuti semua filter aktif</p></div><span className="table-count">{rows.length} transaksi</span></div><div className="table-scroll"><table><thead><tr><th>ID transaksi</th><th>Pemasok</th><th>Produk</th><th>Wilayah</th><th>Pergerakan</th><th>Penjualan</th></tr></thead><tbody>{rows.length ? pageRows.map((r) => <tr key={r.id}><td className="transaction-id">{r.id}</td><td>{r.supplier}</td><td>{r.product}</td><td>{r.region}</td><td><span className={`movement-pill ${r.movement.toLowerCase()}`}>{r.movement === 'Inbound' ? 'Masuk' : 'Keluar'}</span></td><td className="money-cell">{idr(r.sales)}</td></tr>) : <tr><td colSpan={6} className="empty-row">Tidak ada transaksi sesuai filter. <button onClick={reset}>Reset filter</button></td></tr>}</tbody></table></div><div className="pagination"><span>Menampilkan {rows.length ? currentPage * pageSize + 1 : 0}–{Math.min((currentPage + 1) * pageSize, rows.length)} dari {rows.length} transaksi</span><div><button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={currentPage === 0}>Sebelumnya</button><span>Halaman {currentPage + 1} / {totalPages}</span><button onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={currentPage >= totalPages - 1}>Berikutnya</button></div></div></section>
-        <footer className="page-footer"><span>Supply Chain Analytics <i>·</i> Data demonstrasi, bukan data operasional.</span><span>Periode data: Jan–Jun</span></footer>
-      </div>
+    <div className="content real-data-dashboard">
+      <section className="page-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> MONTGOMERY COUNTY · OPEN DATA</div><h1>Retail &amp; Warehouse <em>Analytics</em></h1><p>Penjualan dan pergerakan produk dari dataset resmi Montgomery County, Maryland.</p></div><button className="export-button" onClick={exportCsv} disabled={loading || Boolean(error)}><Icon name="download" /> Ekspor CSV</button></section>
+      <section className="dataset-source"><span>SUMBER AKTUAL · PUBLIC DOMAIN</span><a href={SOURCE} target="_blank" rel="noreferrer">Warehouse and Retail Sales ↗</a><span>Nilai produk dalam cases; bukan USD atau IDR. Baris data: item-pemasok per bulan.</span></section>
+      <section className="filters" aria-label="Filter dashboard"><div className="filter-heading"><span>FILTER DATA</span><button onClick={reset}>Reset filter</button></div><div className="filter-controls real-data-filters">
+        <label>Tahun<select value={year} onChange={(event) => { setYear(Number(event.target.value)); setPage(0) }}>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        <label>Periode<select value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={3}>3 bulan tersedia terakhir</option><option value={6}>6 bulan tersedia terakhir</option><option value={12}>Semua bulan tersedia</option></select></label>
+        <label>Jenis produk<select value={itemType} onChange={(event) => { setItemType(event.target.value); setSupplier(''); setPage(0) }}><option value="">Semua jenis produk</option>{types.map((row) => <option key={row.item_type} value={row.item_type}>{row.item_type}</option>)}</select></label>
+        <label>Pemasok<select value={supplier} onChange={(event) => { setSupplier(event.target.value); setPage(0) }}><option value="">Semua pemasok</option>{suppliers.map((row) => <option key={row.supplier} value={row.supplier}>{row.supplier}</option>)}</select></label>
+        <label className="search-field"><span>Cari kode / produk</span><div><Icon name="search" /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0) }} placeholder="Nama produk atau kode item..." /></div></label>
+      </div></section>
+      {error && <section className="panel dataset-error" role="alert"><strong>Dataset tidak dapat dimuat.</strong><span>{error}</span><button onClick={reset}>Coba lagi</button></section>}
+      <section className="kpi-grid" aria-label="Metrik utama">
+        <article className="kpi-card"><div className="kpi-top"><span>Penjualan retail</span><span className="kpi-icon sand"><Icon name="coin" /></span></div><strong>{loading ? '—' : formatDecimal(summary.retail)} <small>cases</small></strong><div className="kpi-foot">Kasus produk terjual di gerai DLC</div></article>
+        <article className="kpi-card"><div className="kpi-top"><span>Transfer ke retail</span><span className="kpi-icon sage"><Icon name="box" /></span></div><strong>{loading ? '—' : formatDecimal(summary.transfers)} <small>cases</small></strong><div className="kpi-foot">Kasus produk dipindahkan ke gerai DLC</div></article>
+        <article className="kpi-card"><div className="kpi-top"><span>Penjualan gudang</span><span className="kpi-icon clay"><Icon name="chart" /></span></div><strong>{loading ? '—' : formatDecimal(summary.warehouse)} <small>cases</small></strong><div className="kpi-foot">Kasus produk dijual gudang ke pemegang lisensi</div></article>
+        <article className="kpi-card"><div className="kpi-top"><span>Baris data terfilter</span><span className="kpi-icon sand"><Icon name="box" /></span></div><strong>{loading ? '—' : formatNumber(recordCount)}</strong><div className="kpi-foot">Baris pada periode terpilih</div></article>
+      </section>
+      <section className="charts-grid real-data-charts">
+        <article className="panel monthly-panel"><div className="panel-header"><div><h2>Tren pergerakan bulanan</h2><p>Jumlah cases · kategori penjualan gudang</p></div><span className="chart-unit">CASES</span></div>
+          {loading ? <div className="dataset-state">Memuat agregat resmi…</div> : <div className="real-monthly-chart">{visibleMonthly.map((row) => <div className="real-month-column" key={`${row.year}-${row.month}`}><div className="real-month-values"><span title={`Gudang ${formatDecimal(value(String(row.warehouse)))} cases`} style={{ height: `${value(String(row.warehouse)) / maxMonthly * 100}%`, background: colors[0] }} /><span title={`Retail ${formatDecimal(value(String(row.retail)))} cases`} style={{ height: `${value(String(row.retail)) / maxMonthly * 100}%`, background: colors[1] }} /></div><b>{MONTHS[row.month - 1]}</b><small>{formatNumber(value(String(row.records)))} baris</small></div>)}</div>}
+          <div className="real-legend"><span><i style={{ background: colors[0] }} /> Penjualan gudang</span><span><i style={{ background: colors[1] }} /> Penjualan retail</span></div>
+        </article>
+        <article className="panel movement-panel real-metrics-panel"><div className="panel-header"><div><h2>Saluran distribusi</h2><p>Semua nilai dalam cases produk</p></div><span className="chart-unit">CASES</span></div><div className="real-channel-list">{[{ label: 'Penjualan gudang', amount: summary.warehouse, color: colors[0] }, { label: 'Penjualan retail', amount: summary.retail, color: colors[1] }, { label: 'Transfer retail', amount: summary.transfers, color: colors[2] }].map((row) => { const total = Math.max(1, summary.warehouse, summary.retail, summary.transfers); return <div className="real-channel-row" key={row.label}><div><span>{row.label}</span><b>{loading ? '—' : formatDecimal(row.amount)}</b></div><div className="product-track"><i style={{ width: `${row.amount / total * 100}%`, background: row.color }} /></div></div> })}</div></article>
+        <article className="panel suppliers-panel real-list-panel"><div className="panel-header"><div><h2>Penjualan per pemasok</h2><p>Top pemasok menurut cases gudang</p></div><span className="chart-unit">CASES</span></div><div className="supplier-list">{activeSuppliers.map((row, index) => <button key={row.supplier} className={`supplier-row ${supplier === row.supplier ? 'selected' : ''}`} onClick={() => { setSupplier(supplier === row.supplier ? '' : row.supplier); setPage(0) }}><span className="supplier-name" title={row.supplier}>{row.supplier}</span><span className="bar-track"><i style={{ width: `${value(row.cases) / maxSupplier * 100}%`, background: colors[index % colors.length] }} /></span><b>{formatDecimal(value(row.cases))}</b></button>)}</div></article>
+        <article className="panel products-panel real-list-panel"><div className="panel-header"><div><h2>Penjualan per kategori</h2><p>Top jenis produk · klik untuk filter</p></div><span className="chart-unit">CASES</span></div><div className="product-list">{activeTypes.map((row, index) => <button className="product-row real-product-row" key={row.item_type} onClick={() => { setItemType(itemType === row.item_type ? '' : row.item_type); setPage(0) }}><div className="product-label"><span>{row.item_type}</span><b>{formatDecimal(value(row.cases))}</b></div><div className="product-track"><i style={{ width: `${value(row.cases) / maxType * 100}%`, background: colors[index % colors.length] }} /></div></button>)}</div></article>
+      </section>
+      <section className="table-panel panel real-table-panel"><div className="panel-header table-header"><div><h2>Detail produk dan pemasok</h2><p>Setiap baris adalah item-pemasok per bulan; bukan ID transaksi.</p></div><span className="table-count">{loading ? 'Memuat…' : `${formatNumber(recordCount)} baris`}</span></div><div className="table-scroll"><table><thead><tr><th>Tahun / bulan</th><th>Pemasok</th><th>Produk</th><th>Kategori</th><th>Retail</th><th>Transfer</th><th>Gudang</th></tr></thead><tbody>{items.length ? items.map((row, index) => <tr key={`${row.calendar_year}-${row.cal_month_num}-${row.item_code}-${row.supplier}-${index}`}><td className="transaction-id">{monthLabel(Number(row.calendar_year), Number(row.cal_month_num))}</td><td>{row.supplier || '—'}</td><td>{row.item_description}<small className="item-code">Kode {row.item_code}</small></td><td>{row.item_type}</td><td className="money-cell">{formatDecimal(row.retail)}</td><td className="money-cell">{formatDecimal(row.transfers)}</td><td className="money-cell">{formatDecimal(row.warehouse)}</td></tr>) : <tr><td colSpan={7} className="empty-row">{itemLoading ? 'Memuat detail data…' : 'Tidak ada baris untuk filter ini.'}</td></tr>}</tbody></table></div><div className="pagination"><span>Menampilkan {pageRange} dari {formatNumber(recordCount)} baris</span><div><button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0 || itemLoading}>Sebelumnya</button><span>Halaman {page + 1} / {totalPages}</span><button onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))} disabled={page >= totalPages - 1 || itemLoading}>Berikutnya</button></div></div></section>
+      <footer className="page-footer"><span>Warehouse and Retail Sales <i>·</i> Montgomery County, Maryland · public domain.</span><span><a href={SOURCE} target="_blank" rel="noreferrer">Sumber data resmi</a></span></footer>
+    </div>
   </main>
 }
 
